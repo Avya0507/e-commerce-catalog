@@ -8,7 +8,7 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 // 2. DYNAMIC MONGODB: Uses your Render Environment Variable or local DB
-const dbURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/ecommerceDB";
+const dbURI = "mongodb+srv://junejav12_db_user:05JUL2006@cluster0.xxxx.mongodb.net/ecommerceDB?retryWrites=true&w=majority";
 
 // Connect MongoDB
 mongoose.connect(dbURI)
