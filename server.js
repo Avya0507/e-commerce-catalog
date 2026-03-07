@@ -4,10 +4,16 @@ const mongoose = require("mongoose");
 const app = express();
 app.use(express.json());
 
+// 1. DYNAMIC PORT: Render provides a port, or we use 3000 locally
+const PORT = process.env.PORT || 3000;
+
+// 2. DYNAMIC MONGODB: Uses your Render Environment Variable or local DB
+const dbURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/ecommerceDB";
+
 // Connect MongoDB
-mongoose.connect("mongodb://127.0.0.1:27017/ecommerceDB")
-  .then(() => console.log("MongoDB Connected"))
-  .catch(err => console.log(err));
+mongoose.connect(dbURI)
+  .then(() => console.log("✅ MongoDB Connected Successfully"))
+  .catch(err => console.log("❌ MongoDB Connection Error: ", err));
 
 /* =========================
    SUB-SCHEMAS
@@ -77,20 +83,43 @@ const Product = mongoose.model("Product", productSchema);
    ROUTES
 =========================*/
 
+// HOME ROUTE (Fixes "Cannot GET /")
+app.get("/", (req, res) => {
+  res.send("<h1>E-commerce API is Live!</h1><p>Use /api/products to view the catalog.</p>");
+});
+
 // CREATE PRODUCT
 app.post("/api/products", async (req, res) => {
-  const product = new Product(req.body);
-  await product.save();
-  res.status(201).json(product);
+  try {
+    const product = new Product(req.body);
+    await product.save();
+    res.status(201).json(product);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// GET ALL PRODUCTS (To see your data)
+app.get("/api/products", async (req, res) => {
+  try {
+    const products = await Product.find();
+    res.json(products);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ADD REVIEW
 app.post("/api/products/:id/review", async (req, res) => {
-  const product = await Product.findById(req.params.id);
-  product.reviews.push(req.body);
-  product.calculateAvgRating();
-  await product.save();
-  res.json(product);
+  try {
+    const product = await Product.findById(req.params.id);
+    product.reviews.push(req.body);
+    product.calculateAvgRating();
+    await product.save();
+    res.json(product);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // AGGREGATION – CATEGORY RATINGS
@@ -122,6 +151,6 @@ app.get("/api/low-stock", async (req, res) => {
   res.json(result);
 });
 
-app.listen(3000, () => {
-  console.log("Server running on port 3000");
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
 });
