@@ -15,12 +15,9 @@ const PORT = process.env.PORT || 3000;
 // Uses Render environment variable MONGO_URI, or local MongoDB for testing
 const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/ecommerceDB";
 
-mongoose.connect(dbURI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-})
-.then(() => console.log("✅ MongoDB Connected Successfully"))
-.catch(err => console.log("❌ MongoDB Connection Error: ", err));
+mongoose.connect(dbURI)
+  .then(() => console.log("✅ MongoDB Connected Successfully"))
+  .catch(err => console.log("❌ MongoDB Connection Error: ", err));
 
 // =========================
 // 3. SCHEMAS
