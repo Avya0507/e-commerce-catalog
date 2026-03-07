@@ -4,20 +4,27 @@ const mongoose = require("mongoose");
 const app = express();
 app.use(express.json());
 
-// 1. DYNAMIC PORT: Render provides a port, or we use 3000 locally
+// =========================
+// 1. PORT CONFIGURATION
+// =========================
 const PORT = process.env.PORT || 3000;
 
-// 2. DYNAMIC MONGODB: Uses your Render Environment Variable or local DB
-const dbURI = "mongodb+srv://junejav12_db_user:05JUL2006@cluster0.xxxx.mongodb.net/ecommerceDB?retryWrites=true&w=majority";
+// =========================
+// 2. MONGODB CONNECTION
+// =========================
+// Uses Render environment variable MONGO_URI, or local MongoDB for testing
+const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/ecommerceDB";
 
-// Connect MongoDB
-mongoose.connect(dbURI)
-  .then(() => console.log("✅ MongoDB Connected Successfully"))
-  .catch(err => console.log("❌ MongoDB Connection Error: ", err));
+mongoose.connect(dbURI, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+})
+.then(() => console.log("✅ MongoDB Connected Successfully"))
+.catch(err => console.log("❌ MongoDB Connection Error: ", err));
 
-/* =========================
-   SUB-SCHEMAS
-=========================*/
+// =========================
+// 3. SCHEMAS
+// =========================
 
 // Variant Schema
 const variantSchema = new mongoose.Schema({
@@ -34,10 +41,7 @@ const reviewSchema = new mongoose.Schema({
   comment: String
 }, { timestamps: true });
 
-/* =========================
-   MAIN PRODUCT SCHEMA
-=========================*/
-
+// Main Product Schema
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, index: true },
   category: { type: String, required: true, index: true },
@@ -46,17 +50,15 @@ const productSchema = new mongoose.Schema({
   avgRating: { type: Number, default: 0 }
 }, { timestamps: true });
 
-/* =========================
-   INDEXING
-=========================*/
-
+// Indexing for performance
 productSchema.index({ category: 1 });
 productSchema.index({ "variants.sku": 1 });
 
-/* =========================
-   STOCK UPDATE METHOD
-=========================*/
+// =========================
+// 4. METHODS
+// =========================
 
+// Update stock for a variant
 productSchema.methods.updateStock = function(sku, quantity) {
   const variant = this.variants.find(v => v.sku === sku);
   if (!variant) throw new Error("Variant not found");
@@ -64,10 +66,7 @@ productSchema.methods.updateStock = function(sku, quantity) {
   return this.save();
 };
 
-/* =========================
-   AUTO CALCULATE AVG RATING
-=========================*/
-
+// Calculate average rating
 productSchema.methods.calculateAvgRating = function() {
   if (this.reviews.length === 0) {
     this.avgRating = 0;
@@ -79,16 +78,16 @@ productSchema.methods.calculateAvgRating = function() {
 
 const Product = mongoose.model("Product", productSchema);
 
-/* =========================
-   ROUTES
-=========================*/
+// =========================
+// 5. ROUTES
+// =========================
 
-// HOME ROUTE (Fixes "Cannot GET /")
+// Home route
 app.get("/", (req, res) => {
   res.send("<h1>E-commerce API is Live!</h1><p>Use /api/products to view the catalog.</p>");
 });
 
-// CREATE PRODUCT
+// Create product
 app.post("/api/products", async (req, res) => {
   try {
     const product = new Product(req.body);
@@ -99,7 +98,7 @@ app.post("/api/products", async (req, res) => {
   }
 });
 
-// GET ALL PRODUCTS (To see your data)
+// Get all products
 app.get("/api/products", async (req, res) => {
   try {
     const products = await Product.find();
@@ -109,10 +108,11 @@ app.get("/api/products", async (req, res) => {
   }
 });
 
-// ADD REVIEW
+// Add review to a product
 app.post("/api/products/:id/review", async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
+    if (!product) return res.status(404).json({ error: "Product not found" });
     product.reviews.push(req.body);
     product.calculateAvgRating();
     await product.save();
@@ -122,35 +122,35 @@ app.post("/api/products/:id/review", async (req, res) => {
   }
 });
 
-// AGGREGATION – CATEGORY RATINGS
+// Aggregation – average rating per category
 app.get("/api/category-ratings", async (req, res) => {
-  const result = await Product.aggregate([
-    {
-      $group: {
-        _id: "$category",
-        avgCategoryRating: { $avg: "$avgRating" }
-      }
-    }
-  ]);
-  res.json(result);
+  try {
+    const result = await Product.aggregate([
+      { $group: { _id: "$category", avgCategoryRating: { $avg: "$avgRating" } } }
+    ]);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-// LOW STOCK PRODUCTS
+// Low stock products (<5 units)
 app.get("/api/low-stock", async (req, res) => {
-  const result = await Product.aggregate([
-    { $unwind: "$variants" },
-    { $match: { "variants.stock": { $lt: 5 } } },
-    {
-      $project: {
-        name: 1,
-        "variants.sku": 1,
-        "variants.stock": 1
-      }
-    }
-  ]);
-  res.json(result);
+  try {
+    const result = await Product.aggregate([
+      { $unwind: "$variants" },
+      { $match: { "variants.stock": { $lt: 5 } } },
+      { $project: { name: 1, "variants.sku": 1, "variants.stock": 1 } }
+    ]);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
+// =========================
+// 6. START SERVER
+// =========================
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
